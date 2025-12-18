@@ -20,7 +20,7 @@
 }
 
 body {
-  background: var(--background);
+  background-color: #e9d5ff; /* açık mor arka plan */
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
