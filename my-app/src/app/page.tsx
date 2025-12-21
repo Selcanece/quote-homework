@@ -1,46 +1,43 @@
 "use client";
-import Cards from "@/components/cards";
-import { useState } from "react";
-import { quotes } from "../../quotes";
+import Cards from "../components/cards";
 import { FaThumbsUp, FaThumbsDown } from "react-icons/fa6";
-import { useEffect } from "react";
+import { useQuote } from "@/context.tsx/QuoteContext";
 
 export default function Home() {
-  const [quote, setQuote] = useState(0);
-  const [thumbsUp, setThumbsUp] = useState(0);
-  const [thumbsDown, setThumbsDown] = useState(0);
+  const {
+    quotes,
+    currentIndex,
+    setCurrentIndex,
+    likes,
+    setLikes,
+    dislikes,
+    setDislikes,
+  } = useQuote();
 
-  const [likes, setLikes] = useState<number[]>(() =>
-    Array(quotes.length).fill(0)
-  );
-  const [dislikes, setDislikes] = useState<number[]>(() =>
-    Array(quotes.length).fill(0)
-  );
-
-  useEffect(() => {
-    setThumbsUp(0);
-    setThumbsDown(0);
-  }, [quote]);
-  function handleNextQuote() {
-    setQuote(quote + 1);
-  }
   function handlePrevQuote() {
-    if (quote > 0) {
-      return setQuote(quote - 1);
-    }
-    return;
+    setCurrentIndex((prev) => {
+      if (prev === 0) {
+        return quotes.length - 1;
+      }
+      return prev - 1;
+    });
   }
+
+  function handleNextQuote() {
+    setCurrentIndex((prev) => (prev + 1) % quotes.length);
+  }
+
   function handleThumbsUp() {
     setLikes((prev) => {
       const copy = [...prev];
-      copy[quote]++;
+      copy[currentIndex]++;
       return copy;
     });
   }
   function handleThumbsDown() {
     setDislikes((prev) => {
       const copy = [...prev];
-      copy[quote]++;
+      copy[currentIndex]++;
       return copy;
     });
   }
@@ -49,13 +46,13 @@ export default function Home() {
     <Cards>
       <main className="min-h-screen w-full bg-purple-300 flex items-center justify-center ">
         <div className="flex flex-col items-center gap-4">
-          <p className="text-2xl font-bold text-center border border-black bg-white p-4 rounded-md ">
-            {quotes[quote].quote}
+          <div className="text-2xl font-bold text-center border border-black bg-white p-4 rounded-md ">
+            {quotes[currentIndex].quote}
 
             <div className="flex flex-row items-end justify-end ml-auto gap-2">
               <div className="flex items-center justify-center w-full">
                 <div className="text-sm text-gray-700 text-center">
-                  - {quotes[quote].author}
+                  - {quotes[currentIndex].author}
                 </div>
               </div>
               <div className="flex flex-row items-center justify-center">
@@ -65,7 +62,7 @@ export default function Home() {
                     onClick={handleThumbsUp}
                   />
                   <span className="ml-1 text-black"></span>
-                  {likes[quote]}
+                  {likes[currentIndex]}
                 </div>
                 <div className="flex items-center justify-center border-2 border-gray-400 rounded-xl w-14 h-10 text-blue-400">
                   <FaThumbsDown
@@ -73,11 +70,11 @@ export default function Home() {
                     onClick={handleThumbsDown}
                   />
                   <span className="ml-1 text-black"></span>
-                  {dislikes[quote]}
+                  {dislikes[currentIndex]}
                 </div>
               </div>
             </div>
-          </p>
+          </div>
           <div className="flex flex-row items-center justify-center gap-2">
             <button
               className="border border-black bg-blue-400 text-black p-4 py6 rounded-md"

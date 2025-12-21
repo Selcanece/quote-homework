@@ -1,13 +1,7 @@
 import React from "react";
 
-type CardsProps = {
-  children: React.ReactNode;
-};
-
-const Cards: React.FC<CardsProps> = ({ children }) => {
-  return <div className="w-full h-full">{children}</div>;
+const Cards = ({ children }: { children: React.ReactNode }) => {
+  return <div>{children}</div>;
 };
 
 export default Cards;
-
-
