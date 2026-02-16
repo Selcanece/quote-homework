@@ -1,7 +1,8 @@
 "use client";
 import Cards from "../components/cards";
 import { FaThumbsUp, FaThumbsDown } from "react-icons/fa6";
-import { useQuote } from "@/context.tsx/QuoteContext";
+import { useQuote } from "@/context/QuoteContext";
+import Auth from "./Auth";
 
 export default function Home() {
   const {
@@ -44,6 +45,9 @@ export default function Home() {
 
   return (
     <Cards>
+      <div className="absolute top-0 left-0 w-full z-10">
+        <Auth />
+      </div>
       <main className="min-h-screen w-full bg-purple-300 flex items-center justify-center ">
         <div className="flex flex-col items-center gap-4">
           <div className="text-2xl font-bold text-center border border-black bg-white p-4 rounded-md ">
