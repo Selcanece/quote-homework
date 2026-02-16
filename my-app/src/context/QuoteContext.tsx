@@ -6,21 +6,77 @@ import {
   ReactNode,
   useEffect,
 } from "react";
-import { quotes } from "../../quotes";
+import { quotes as fallbackQuotes } from "../../quotes";
+import { auth, db } from "./AuthContext";
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  updateDoc,
+  writeBatch,
+} from "firebase/firestore";
+
+type QuoteItem = {
+  id: string;
+  quote: string;
+  author: string;
+  createdByUid: string | null;
+  createdByEmail: string | null;
+  order: number;
+};
 
 type QuoteContextType = {
-  quotes: typeof quotes;
+  quotes: QuoteItem[];
+  loadingQuotes: boolean;
   currentIndex: number;
   setCurrentIndex: (index: number | ((prev: number) => number)) => void;
   likes: number[];
   setLikes: React.Dispatch<React.SetStateAction<number[]>>;
   dislikes: number[];
   setDislikes: React.Dispatch<React.SetStateAction<number[]>>;
+  addQuote: (quote: string, author: string) => Promise<void>;
+  updateQuote: (id: string, quote: string, author: string) => Promise<void>;
+  deleteQuote: (id: string) => Promise<void>;
 };
 
 const QuoteContext = createContext<QuoteContextType | undefined>(undefined);
 
 export const QuoteProvider = ({ children }: { children: ReactNode }) => {
+  const fallbackQuoteItems: QuoteItem[] = fallbackQuotes.map((item, index) => ({
+    id: `fallback-${index}`,
+    quote: item.quote,
+    author: item.author,
+    createdByUid: null,
+    createdByEmail: null,
+    order: index,
+  }));
+
+  const [quotes, setQuotes] = useState<QuoteItem[]>(fallbackQuoteItems);
+  const [loadingQuotes, setLoadingQuotes] = useState(false);
+
+  const parseStoredCounts = (raw: string | null) => {
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.map((item) => Number(item) || 0)
+        : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const normalizeCounts = (arr: number[], targetLength: number) => {
+    if (arr.length === targetLength) return arr;
+    const next = Array(targetLength).fill(0);
+    for (let i = 0; i < Math.min(arr.length, targetLength); i++) {
+      next[i] = arr[i];
+    }
+    return next;
+  };
+
   const [currentIndex, setCurrentIndex] = useState<number>(() => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("quoteIndex");
@@ -31,31 +87,214 @@ export const QuoteProvider = ({ children }: { children: ReactNode }) => {
 
   const [likes, setLikes] = useState<number[]>(() => {
     if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("quoteLikes");
-      if (saved) {
-        try {
-          return JSON.parse(saved);
-        } catch {
-          return Array(quotes.length).fill(0);
-        }
-      }
+      return parseStoredCounts(localStorage.getItem("quoteLikes"));
     }
-    return Array(quotes.length).fill(0);
+    return [];
   });
 
   const [dislikes, setDislikes] = useState<number[]>(() => {
     if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("quoteDislikes");
-      if (saved) {
-        try {
-          return JSON.parse(saved);
-        } catch {
-          return Array(quotes.length).fill(0);
+      return parseStoredCounts(localStorage.getItem("quoteDislikes"));
+    }
+    return [];
+  });
+
+  const fetchQuotes = async () => {
+    const quotesRef = collection(db, "quotes");
+    let snapshot = await getDocs(quotesRef);
+
+    if (snapshot.empty) {
+      const batch = writeBatch(db);
+      fallbackQuotes.forEach((item, index) => {
+        const quoteRef = doc(quotesRef);
+        batch.set(quoteRef, {
+          quote: item.quote,
+          author: item.author,
+          order: index,
+          createdByUid: null,
+          createdByEmail: null,
+        });
+      });
+      await batch.commit();
+      snapshot = await getDocs(quotesRef);
+    }
+
+    return snapshot.docs
+      .map((item) => {
+        const data = item.data();
+        return {
+          id: item.id,
+          quote: String(data.quote ?? ""),
+          author: String(data.author ?? "Unknown"),
+          createdByUid:
+            typeof data.createdByUid === "string" ? data.createdByUid : null,
+          createdByEmail:
+            typeof data.createdByEmail === "string"
+              ? data.createdByEmail
+              : null,
+          order: Number(data.order ?? Number.MAX_SAFE_INTEGER),
+        } as QuoteItem;
+      })
+      .sort((a, b) => a.order - b.order);
+  };
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadQuotes = async () => {
+      setLoadingQuotes(true);
+      try {
+        const remoteQuotes = await fetchQuotes();
+
+        if (mounted) {
+          setQuotes(
+            remoteQuotes.length > 0 ? remoteQuotes : fallbackQuoteItems,
+          );
+        }
+      } catch (error) {
+        console.error("Quotes could not be loaded from Firebase:", error);
+        if (mounted) {
+          setQuotes(fallbackQuoteItems);
+        }
+      } finally {
+        if (mounted) {
+          setLoadingQuotes(false);
         }
       }
+    };
+
+    loadQuotes();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const addQuote = async (quote: string, author: string) => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      throw new Error("You must be logged in to add a quote.");
     }
-    return Array(quotes.length).fill(0);
-  });
+
+    const cleanQuote = quote.trim();
+    const cleanAuthor = author.trim() || currentUser.email || "Unknown";
+
+    if (!cleanQuote) {
+      throw new Error("Quote text is required.");
+    }
+
+    const createdAtOrder = Date.now();
+    const tempId = `temp-${createdAtOrder}`;
+
+    // Add immediately so UI never gets stuck on "Adding..."
+    setQuotes((prev) => {
+      const next = [
+        ...prev,
+        {
+          id: tempId,
+          quote: cleanQuote,
+          author: cleanAuthor,
+          createdByUid: currentUser.uid,
+          createdByEmail: currentUser.email || null,
+          order: createdAtOrder,
+        },
+      ].sort((a, b) => a.order - b.order);
+      const nextIndex = next.findIndex((item) => item.id === tempId);
+      if (nextIndex >= 0) {
+        setCurrentIndex(nextIndex);
+      }
+      return next;
+    });
+
+    // Persist in background; replace temp id when Firebase responds.
+    void addDoc(collection(db, "quotes"), {
+      quote: cleanQuote,
+      author: cleanAuthor,
+      createdByUid: currentUser.uid,
+      createdByEmail: currentUser.email || null,
+      order: createdAtOrder,
+    })
+      .then((createdDoc) => {
+        setQuotes((prev) =>
+          prev.map((item) =>
+            item.id === tempId ? { ...item, id: createdDoc.id } : item,
+          ),
+        );
+      })
+      .catch((error) => {
+        console.error("Quote sync failed:", error);
+      });
+  };
+
+  const updateQuote = async (id: string, quote: string, author: string) => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      throw new Error("You must be logged in to update a quote.");
+    }
+
+    const target = quotes.find((item) => item.id === id);
+    if (!target) {
+      throw new Error("Quote not found.");
+    }
+    if (!target.createdByUid || target.createdByUid !== currentUser.uid) {
+      throw new Error("Only the user who added this quote can update it.");
+    }
+
+    const cleanQuote = quote.trim();
+    const cleanAuthor = author.trim() || currentUser.email || "Unknown";
+    if (!cleanQuote) {
+      throw new Error("Quote text is required.");
+    }
+
+    await updateDoc(doc(db, "quotes", id), {
+      quote: cleanQuote,
+      author: cleanAuthor,
+    });
+    setQuotes((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              quote: cleanQuote,
+              author: cleanAuthor,
+            }
+          : item,
+      ),
+    );
+  };
+
+  const deleteQuote = async (id: string) => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      throw new Error("You must be logged in to delete a quote.");
+    }
+
+    const target = quotes.find((item) => item.id === id);
+    if (!target) {
+      throw new Error("Quote not found.");
+    }
+    if (!target.createdByUid || target.createdByUid !== currentUser.uid) {
+      throw new Error("Only the user who added this quote can delete it.");
+    }
+
+    await deleteDoc(doc(db, "quotes", id));
+    setQuotes((prev) => prev.filter((item) => item.id !== id));
+    setCurrentIndex((prev) => {
+      const maxIndex = Math.max(0, quotes.length - 2);
+      return Math.min(prev, maxIndex);
+    });
+  };
+
+  useEffect(() => {
+    if (quotes.length === 0) return;
+    setLikes((prev) => normalizeCounts(prev, quotes.length));
+    setDislikes((prev) => normalizeCounts(prev, quotes.length));
+    setCurrentIndex((prev) => {
+      if (prev < 0) return 0;
+      if (prev >= quotes.length) return 0;
+      return prev;
+    });
+  }, [quotes.length]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -75,13 +314,17 @@ export const QuoteProvider = ({ children }: { children: ReactNode }) => {
   return (
     <QuoteContext.Provider
       value={{
-        quotes: quotes,
+        quotes,
+        loadingQuotes,
         currentIndex,
         setCurrentIndex,
         likes,
         setLikes,
         dislikes,
         setDislikes,
+        addQuote,
+        updateQuote,
+        deleteQuote,
       }}
     >
       {children}

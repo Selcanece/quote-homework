@@ -21,6 +21,7 @@ import { initializeApp } from "firebase/app";
 import { getAnalytics } from "firebase/analytics";
 import { getAuth } from "firebase/auth";
 import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
+import { doc, getFirestore, setDoc } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCmxTnC8YUgYix8Yxpw4dilBapd8PbyHcc",
@@ -35,6 +36,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const analytics = getAnalytics(app);
 export const auth = getAuth(app);
+export const db = getFirestore(app);
 
 interface AuthContextType {
   user: User | null;
@@ -42,7 +44,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
-  deleteAccount: () => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
   updateUserEmail: (email: string, password: string) => Promise<void>;
 }
 
@@ -66,17 +68,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const register = async (email: string, password: string) => {
-    await createUserWithEmailAndPassword(auth, email, password);
+    const credential = await createUserWithEmailAndPassword(
+      auth,
+      email,
+      password,
+    );
+    await setDoc(
+      doc(db, "users", credential.user.uid),
+      {
+        email: credential.user.email,
+        themePreference: "light",
+      },
+      { merge: true },
+    );
   };
 
   const logout = async () => {
     await signOut(auth);
   };
 
-  const deleteAccount = async () => {
+  const deleteAccount = async (password: string) => {
     if (!auth.currentUser) {
       throw new Error("No user to delete");
     }
+    await reauthenticate(password);
     await deleteUser(auth.currentUser);
     setUser(null);
   };
@@ -93,13 +108,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!auth.currentUser) {
       throw new Error("No user to update");
     }
-    // First reauthenticate
+
     await reauthenticate(password);
-    // Then send verification email to new address
-    // Firebase will send a verification link to the new email
-    // User needs to click the link to complete the email change
+
     await verifyBeforeUpdateEmail(auth.currentUser, email);
-    // Note: Email won't be updated until user clicks the verification link
   };
 
   const value = {

@@ -1,4 +1,3 @@
-// src/components/Protected.tsx
 "use client";
 
 import { useAuth } from "../context/AuthContext";

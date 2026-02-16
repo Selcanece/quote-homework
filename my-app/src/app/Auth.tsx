@@ -5,6 +5,8 @@ import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
 import { useState } from "react";
 import { useEffect } from "react";
+import { db } from "@/context/AuthContext";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 
 
 const Auth = () => {
@@ -12,38 +14,51 @@ const Auth = () => {
 
   const [darkMode, setDarkMode] = useState(false);
 
-  
-  useEffect(() => {
-    if (!user) return;
-    const isDark = user.themePreference === "dark";
-    setDarkMode(isDark);
-  }, [user]);
-
   useEffect(() => {
     const root = document.documentElement;
     darkMode ? root.classList.add("dark") : root.classList.remove("dark");
   }, [darkMode]);
   
 
+  useEffect(() => {
+    const loadThemePreference = async () => {
+      if (!user) {
+        setDarkMode(false);
+        return;
+      }
+
+      try {
+        const userRef = doc(db, "users", user.uid);
+        const snap = await getDoc(userRef);
+        const storedTheme = snap.data()?.themePreference;
+        setDarkMode(storedTheme === "dark");
+      } catch (error) {
+        console.error("Theme preference could not be loaded:", error);
+      }
+    };
+
+    loadThemePreference();
+  }, [user]);
+
   const handleDarkMode = async () => {
+    if (!user) return;
     const newTheme = !darkMode;
     setDarkMode(newTheme);
 
-    await fetch("/api/user/theme", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        themePreference: newTheme ? "dark" : "light",
-      }),
-    });
+    try {
+      await setDoc(
+        doc(db, "users", user.uid),
+        {
+          email: user.email,
+          themePreference: newTheme ? "dark" : "light",
+        },
+        { merge: true }
+      );
+    } catch (error) {
+      console.error("Theme preference could not be saved:", error);
+      setDarkMode(!newTheme);
+    }
   };
-
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    const root = document.documentElement;
-
-    darkMode ? root.classList.add("dark") : root.classList.remove("dark");
-  }, [darkMode]);
 
   if (user) {
     return (

@@ -7,16 +7,20 @@ import { useState, useEffect } from "react";
 
 export default function UserPage() {
   const { user, logout, deleteAccount, updateUserEmail } = useAuth();
-  const [showMessage, setShowMessage] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
   const [emailInput, setEmailInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
   const [updateLoading, setUpdateLoading] = useState(false);
   const [updateMessage, setUpdateMessage] = useState<string | null>(null);
+  const [logoutLoading, setLogoutLoading] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteMessage, setDeleteMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const router = useRouter();
-
-  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (user?.email) {
@@ -24,45 +28,61 @@ export default function UserPage() {
     }
   }, [user?.email]);
 
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    const root = document.documentElement;
-    if (darkMode) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-  }, [darkMode]);
-
   const handleLogout = async () => {
-    setLoading(true);
+    setLogoutLoading(true);
     try {
       await logout();
       router.push("/login");
     } catch (error) {
       console.error("Logout error:", error);
     } finally {
-      setLoading(false);
+      setLogoutLoading(false);
+    }
+  };
+
+  const getDeleteErrorMessage = (error: any) => {
+    switch (error?.code) {
+      case "auth/wrong-password":
+      case "auth/invalid-credential":
+        return "Password is incorrect. Please try again.";
+      case "auth/too-many-requests":
+        return "Too many failed attempts. Please wait and try again.";
+      case "auth/requires-recent-login":
+        return "Please log in again, then try deleting your account.";
+      default:
+        return "Account could not be deleted. Please try again.";
     }
   };
 
   const handleDeleteAccount = async () => {
-    setLoading(true);
+    if (!deletePassword) {
+      setDeleteMessage({
+        type: "error",
+        text: "Please enter your password to confirm account deletion.",
+      });
+      return;
+    }
+
+    setDeleteLoading(true);
+    setDeleteMessage(null);
     try {
-      await deleteAccount();
-      setShowMessage(true);
+      await deleteAccount(deletePassword);
+      setDeleteMessage({
+        type: "success",
+        text: "Account deleted successfully. Redirecting to login page...",
+      });
+      setTimeout(() => {
+        router.push("/login");
+      }, 1800);
     } catch (error) {
       console.error("Delete account error:", error);
+      setDeleteMessage({
+        type: "error",
+        text: getDeleteErrorMessage(error),
+      });
     } finally {
-      setShowMessage(true);
-      setTimeout(() => {
-        setShowMessage(false);
-      }, 3000);
-      setLoading(false);
+      setDeleteLoading(false);
     }
-    setTimeout(() => {
-      router.push("/login");
-    }, 3000);
   };
 
   const handleUpdateEmail = async () => {
@@ -193,41 +213,61 @@ export default function UserPage() {
                   </label>
                   <p className="text-xs text-gray-500">Delete your account</p>
                   <button
-                    onClick={handleDeleteAccount}
-                    disabled={loading}
+                    onClick={() => {
+                      setDeleteOpen((prev) => !prev);
+                      setDeleteMessage(null);
+                    }}
+                    disabled={deleteLoading}
                     className="w-full bg-red-500 mt-3 mb-3 text-white py-3 rounded-lg font-semibold hover:bg-red-600 transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {loading ? (
-                      <span className="flex items-center justify-center">
-                        <svg
-                          className="animate-spin -ml-1 mr-3 h-5 w-5 text-white"
-                          xmlns="http://www.w3.org/2000/svg"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                        >
-                          <circle
-                            className="opacity-25"
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="currentColor"
-                            strokeWidth="4"
-                          ></circle>
-                          <path
-                            className="opacity-75"
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                          ></path>
-                        </svg>
-                        Deleting...
-                      </span>
-                    ) : (
-                      "Delete Account"
-                    )}
+                    {deleteOpen ? "Hide Delete Options" : "Delete Account"}
                   </button>
-                  {showMessage && (
-                    <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm">
-                      Account deleted successfully
+
+                  {deleteOpen && (
+                    <div className="rounded-lg border border-red-200 bg-red-50 p-4 space-y-3">
+                      <p className="text-sm text-red-700">
+                        This action is permanent. Enter your password to confirm
+                        deleting your account.
+                      </p>
+                      <input
+                        type="password"
+                        value={deletePassword}
+                        onChange={(e) => setDeletePassword(e.target.value)}
+                        className="w-full px-4 py-3 border border-red-200 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none transition-all duration-200"
+                        placeholder="Enter your password"
+                      />
+                      <div className="flex gap-3">
+                        <button
+                          onClick={handleDeleteAccount}
+                          disabled={deleteLoading || !deletePassword}
+                          className="flex-1 bg-red-600 text-white py-3 rounded-lg font-semibold hover:bg-red-700 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {deleteLoading ? "Deleting..." : "Confirm Delete"}
+                        </button>
+                        <button
+                          onClick={() => {
+                            setDeleteOpen(false);
+                            setDeletePassword("");
+                            setDeleteMessage(null);
+                          }}
+                          disabled={deleteLoading}
+                          className="flex-1 bg-white border border-gray-300 text-gray-700 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {deleteMessage && (
+                    <div
+                      className={`px-4 py-3 rounded-lg text-sm ${
+                        deleteMessage.type === "success"
+                          ? "bg-green-50 border border-green-200 text-green-700"
+                          : "bg-red-50 border border-red-200 text-red-700"
+                      }`}
+                    >
+                      {deleteMessage.text}
                     </div>
                   )}
                 </div>
@@ -242,10 +282,10 @@ export default function UserPage() {
                 </button>
                 <button
                   onClick={handleLogout}
-                  disabled={loading}
+                  disabled={logoutLoading}
                   className="w-full bg-red-500 text-white py-3 rounded-lg font-semibold hover:bg-red-600 transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {loading ? (
+                  {logoutLoading ? (
                     <span className="flex items-center justify-center">
                       <svg
                         className="animate-spin -ml-1 mr-3 h-5 w-5 text-white"

@@ -17,8 +17,7 @@ export default function HomePage() {
       {user ? (
         <>
           <p>Hoş geldin, {user.email}</p>
-          <button onClick={logout}>Çıkış Yap</button>
-          {/* Buraya korumalı içeriklerini koyabilirsin */}
+          <button onClick={logout}>Log Out</button>
         </>
       ) : (
         <>
