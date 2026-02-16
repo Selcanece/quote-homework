@@ -3,7 +3,7 @@ import Cards from "../components/cards";
 import { FaThumbsUp, FaThumbsDown } from "react-icons/fa6";
 import { useQuote } from "@/context/QuoteContext";
 import Auth from "./Auth";
-
+import { useState, useEffect } from "react";
 export default function Home() {
   const {
     quotes,
@@ -14,6 +14,8 @@ export default function Home() {
     dislikes,
     setDislikes,
   } = useQuote();
+
+  const [darkMode, setDarkMode] = useState(false);
 
   function handlePrevQuote() {
     setCurrentIndex((prev) => {
@@ -43,14 +45,23 @@ export default function Home() {
     });
   }
 
+  useEffect(() => {
+    if(darkMode) {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+  }, [darkMode]);
+
   return (
     <Cards>
-      <div className="absolute top-0 left-0 w-full z-10">
+      <div className=" bg-white text-black dark:bg-gray-900 dark:text-white">
         <Auth />
+
       </div>
-      <main className="min-h-screen w-full bg-purple-300 flex items-center justify-center ">
+      <main className="min-h-screen w-full bg-purple-300 dark:bg-gray-900 flex items-center justify-center ">
         <div className="flex flex-col items-center gap-4">
-          <div className="text-2xl font-bold text-center border border-black bg-white p-4 rounded-md ">
+          <div className="text-2xl font-bold text-center border border-black bg-white dark:bg-gray-900 p-4 rounded-md ">
             {quotes[currentIndex].quote}
 
             <div className="flex flex-row items-end justify-end ml-auto gap-2">

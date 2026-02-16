@@ -21,7 +21,7 @@ export default function RegisterPage() {
       await register(email, password);
       router.push("/");
     } catch (err: any) {
-      setError(err.message || "Bir hata oluştu");
+      setError(err.message || "An error occurred");
     } finally {
       setLoading(false);
     }
@@ -32,8 +32,10 @@ export default function RegisterPage() {
       <div className="w-full max-w-md">
         <div className="bg-white rounded-2xl shadow-2xl p-8 space-y-6">
           <div className="text-center">
-            <h1 className="text-3xl font-bold text-gray-800 mb-2">Kayıt Ol</h1>
-            <p className="text-gray-600 text-sm">Yeni hesap oluştur ve başla</p>
+            <h1 className="text-3xl font-bold text-gray-800 mb-2">Register</h1>
+            <p className="text-gray-600 text-sm">
+              Create a new account and start
+            </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
@@ -60,7 +62,7 @@ export default function RegisterPage() {
                 htmlFor="password"
                 className="block text-sm font-medium text-gray-700 mb-2"
               >
-                Şifre
+                Password
               </label>
               <input
                 id="password"
@@ -106,21 +108,21 @@ export default function RegisterPage() {
                       d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
                     ></path>
                   </svg>
-                  Kaydediliyor...
+                  Registering...
                 </span>
               ) : (
-                "Kayıt Ol"
+                "Register"
               )}
             </button>
           </form>
 
           <div className="text-center text-sm text-gray-600">
-            Zaten hesabın var mı?{" "}
+            Already have an account?{" "}
             <Link
               href="/login"
               className="text-purple-600 font-semibold hover:text-purple-700 hover:underline"
             >
-              Giriş Yap
+              Login
             </Link>
           </div>
         </div>

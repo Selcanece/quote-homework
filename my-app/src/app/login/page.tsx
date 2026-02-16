@@ -21,7 +21,7 @@ export default function LoginPage() {
       await login(email, password);
       router.push("/");
     } catch (err: any) {
-      setError(err.message || "Bir hata oluştu");
+      setError(err.message || "An error occurred");
     } finally {
       setLoading(false);
     }
@@ -32,9 +32,9 @@ export default function LoginPage() {
       <div className="w-full max-w-md">
         <div className="bg-white rounded-2xl shadow-2xl p-8 space-y-6">
           <div className="text-center">
-            <h1 className="text-3xl font-bold text-gray-800 mb-2">Giriş Yap</h1>
+            <h1 className="text-3xl font-bold text-gray-800 mb-2">Login</h1>
             <p className="text-gray-600 text-sm">
-              Hesabına giriş yap ve devam et
+              Login To Your Account and Continue
             </p>
           </div>
 
@@ -44,7 +44,7 @@ export default function LoginPage() {
                 htmlFor="email"
                 className="block text-sm font-medium text-gray-700 mb-2"
               >
-                E-posta
+                E-Mail
               </label>
               <input
                 id="email"
@@ -53,7 +53,7 @@ export default function LoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all duration-200"
-                placeholder="ornek@email.com"
+                placeholder="example@email.com"
               />
             </div>
 
@@ -62,7 +62,7 @@ export default function LoginPage() {
                 htmlFor="password"
                 className="block text-sm font-medium text-gray-700 mb-2"
               >
-                Şifre
+                Password
               </label>
               <input
                 id="password"
@@ -71,13 +71,14 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all duration-200"
-                placeholder="••••••••"
+                placeholder="••••••"
               />
             </div>
 
             {error && (
               <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                {error}
+                Error("Şifre en az 6 karakter olmali");
+
               </div>
             )}
 
@@ -108,21 +109,21 @@ export default function LoginPage() {
                       d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
                     ></path>
                   </svg>
-                  Giriş yapılıyor...
+                  Logging in...
                 </span>
               ) : (
-                "Giriş Yap"
+                "Login"
               )}
             </button>
           </form>
 
           <div className="text-center text-sm text-gray-600">
-            Hesabın yok mu?{" "}
+            Don't have an account?{" "}
             <Link
               href="/register"
               className="text-purple-600 font-semibold hover:text-purple-700 hover:underline"
             >
-              Kayıt Ol
+              Register
             </Link>
           </div>
         </div>

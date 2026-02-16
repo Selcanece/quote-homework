@@ -89,7 +89,6 @@ export const QuoteProvider = ({ children }: { children: ReactNode }) => {
   );
 };
 
-// Custom hook - kullanımı kolaylaştırmak için
 export const useQuote = () => {
   const context = useContext(QuoteContext);
   if (context === undefined) {
