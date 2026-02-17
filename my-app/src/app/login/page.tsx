@@ -4,12 +4,17 @@ import { FormEvent, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { auth, db } from "@/context/AuthContext";
+import { doc, setDoc } from "firebase/firestore";
 
 export default function LoginPage() {
   const { login } = useAuth();
   const router = useRouter();
+  const ADMIN_PASSWORD = "may1234";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isAdminLogin, setIsAdminLogin] = useState(false);
+  const [adminPassword, setAdminPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -17,8 +22,34 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     setLoading(true);
+
     try {
+      const wantsAdminLogin = isAdminLogin;
+      if (wantsAdminLogin && adminPassword !== ADMIN_PASSWORD) {
+        throw new Error("Admin password is incorrect.");
+      }
+
       await login(email, password);
+
+      if (wantsAdminLogin) {
+        const currentUser = auth.currentUser;
+        if (!currentUser) {
+          throw new Error("Admin authentication failed.");
+        }
+        if (typeof window !== "undefined") {
+          sessionStorage.setItem(`admin-override-${currentUser.uid}`, "1");
+        }
+        // Best-effort sync for projects using Firestore rules based on isAdmin field.
+        void setDoc(
+          doc(db, "users", currentUser.uid),
+          { isAdmin: true, email: currentUser.email },
+          { merge: true },
+        ).catch((syncError) => {
+          console.error("Admin flag sync failed:", syncError);
+        });
+        router.push("/admin");
+        return;
+      }
       router.push("/");
     } catch (err: any) {
       setError(err.message || "An error occurred");
@@ -74,10 +105,51 @@ export default function LoginPage() {
                 placeholder="••••••"
               />
             </div>
+            <div className="flex items-center gap-2">
+              <input
+                id="isAdminLogin"
+                type="checkbox"
+                checked={isAdminLogin}
+                onChange={(e) => {
+                  setIsAdminLogin(e.target.checked);
+                  if (!e.target.checked) {
+                    setAdminPassword("");
+                  }
+                }}
+                className="h-4 w-4 accent-purple-600"
+              />
+              <label
+                htmlFor="isAdminLogin"
+                className="text-sm font-medium text-gray-700"
+              >
+                Login as admin
+              </label>
+            </div>
+
+            {isAdminLogin && (
+              <div>
+              <label
+                htmlFor="adminPassword"
+                className="block text-sm font-medium text-gray-700 mb-2"
+              >
+                Admin Password (optional)
+              </label>
+              <input
+                id="adminPassword"
+                type="password"
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+                required={isAdminLogin}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-transparent outline-none transition-all duration-200"
+                placeholder="Enter admin password for admin login"
+                autoComplete="off"
+              />
+              </div>
+            )}
 
             {error && (
               <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                Error("Şifre en az 6 karakter olmali");
+                {error}
               </div>
             )}
 

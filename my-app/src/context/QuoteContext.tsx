@@ -25,6 +25,7 @@ type QuoteItem = {
   createdByUid: string | null;
   createdByEmail: string | null;
   order: number;
+  validated: boolean;
 };
 
 type QuoteContextType = {
@@ -51,6 +52,7 @@ export const QuoteProvider = ({ children }: { children: ReactNode }) => {
     createdByUid: null,
     createdByEmail: null,
     order: index,
+    validated: true,
   }));
 
   const [quotes, setQuotes] = useState<QuoteItem[]>(fallbackQuoteItems);
@@ -113,6 +115,7 @@ export const QuoteProvider = ({ children }: { children: ReactNode }) => {
           order: index,
           createdByUid: null,
           createdByEmail: null,
+          validated: true,
         });
       });
       await batch.commit();
@@ -133,9 +136,10 @@ export const QuoteProvider = ({ children }: { children: ReactNode }) => {
               ? data.createdByEmail
               : null,
           order: Number(data.order ?? Number.MAX_SAFE_INTEGER),
+          validated: data.validated !== false,
         } as QuoteItem;
       })
-      .sort((a, b) => a.order - b.order);
+      .sort((a, b) => b.order - a.order);
   };
 
   useEffect(() => {
@@ -186,10 +190,8 @@ export const QuoteProvider = ({ children }: { children: ReactNode }) => {
     const createdAtOrder = Date.now();
     const tempId = `temp-${createdAtOrder}`;
 
-    // Add immediately so UI never gets stuck on "Adding..."
-    setQuotes((prev) => {
-      const next = [
-        ...prev,
+    setQuotes((prev) =>
+      [
         {
           id: tempId,
           quote: cleanQuote,
@@ -197,22 +199,20 @@ export const QuoteProvider = ({ children }: { children: ReactNode }) => {
           createdByUid: currentUser.uid,
           createdByEmail: currentUser.email || null,
           order: createdAtOrder,
+          validated: false,
         },
-      ].sort((a, b) => a.order - b.order);
-      const nextIndex = next.findIndex((item) => item.id === tempId);
-      if (nextIndex >= 0) {
-        setCurrentIndex(nextIndex);
-      }
-      return next;
-    });
+        ...prev,
+      ].sort((a, b) => b.order - a.order),
+    );
+    setCurrentIndex(0);
 
-    // Persist in background; replace temp id when Firebase responds.
     void addDoc(collection(db, "quotes"), {
       quote: cleanQuote,
       author: cleanAuthor,
       createdByUid: currentUser.uid,
       createdByEmail: currentUser.email || null,
       order: createdAtOrder,
+      validated: false,
     })
       .then((createdDoc) => {
         setQuotes((prev) =>

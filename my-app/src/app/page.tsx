@@ -36,7 +36,9 @@ export default function Home() {
     return quotes
       .map((item, index) => ({ item, index }))
       .filter(({ item }) =>
-        showOnlyMine && user ? item.createdByUid === user.uid : true,
+        showOnlyMine && user
+          ? item.createdByUid === user.uid
+          : item.validated,
       )
       .map(({ index }) => index);
   }, [quotes, showOnlyMine, user]);
@@ -106,8 +108,9 @@ export default function Home() {
       await addQuote(newQuote, newAuthor);
       setNewQuote("");
       setNewAuthor("");
-      setShowOnlyMine(false);
-      setFeedback("Added successfully.");
+      setFeedback(
+        "your quote added successfully,youu will be able to see it after validation",
+      );
     } catch (error: any) {
       setFeedback(getActionErrorMessage(error, "Quote could not be added."));
     } finally {

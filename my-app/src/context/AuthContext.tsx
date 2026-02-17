@@ -21,7 +21,7 @@ import { initializeApp } from "firebase/app";
 import { getAnalytics } from "firebase/analytics";
 import { getAuth } from "firebase/auth";
 import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
-import { doc, getFirestore, setDoc } from "firebase/firestore";
+import { doc, getFirestore, onSnapshot, setDoc } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCmxTnC8YUgYix8Yxpw4dilBapd8PbyHcc",
@@ -40,6 +40,7 @@ export const db = getFirestore(app);
 
 interface AuthContextType {
   user: User | null;
+  isAdmin: boolean;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
@@ -49,18 +50,57 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const getAdminOverrideKey = (uid: string) => `admin-override-${uid}`;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    let unsubscribeUserDoc: (() => void) | null = null;
+
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setLoading(true);
       setUser(user);
-      setLoading(false);
+      if (!user) {
+        if (unsubscribeUserDoc) {
+          unsubscribeUserDoc();
+          unsubscribeUserDoc = null;
+        }
+        setIsAdmin(false);
+        setLoading(false);
+        return;
+      }
+
+      if (unsubscribeUserDoc) {
+        unsubscribeUserDoc();
+      }
+
+      unsubscribeUserDoc = onSnapshot(
+        doc(db, "users", user.uid),
+        (userSnap) => {
+          const docAdmin = Boolean(userSnap.data()?.isAdmin);
+          const localAdmin =
+            typeof window !== "undefined" &&
+            sessionStorage.getItem(getAdminOverrideKey(user.uid)) === "1";
+          setIsAdmin(docAdmin || localAdmin);
+          setLoading(false);
+        },
+        (error) => {
+          console.error("Admin flag could not be loaded:", error);
+          setIsAdmin(false);
+          setLoading(false);
+        },
+      );
     });
 
-    return () => unsubscribe();
+    return () => {
+      if (unsubscribeUserDoc) {
+        unsubscribeUserDoc();
+      }
+      unsubscribe();
+    };
   }, []);
 
   const login = async (email: string, password: string) => {
@@ -78,12 +118,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {
         email: credential.user.email,
         themePreference: "light",
+        isAdmin: false,
       },
       { merge: true },
     );
   };
 
   const logout = async () => {
+    const uid = auth.currentUser?.uid;
+    if (uid && typeof window !== "undefined") {
+      sessionStorage.removeItem(getAdminOverrideKey(uid));
+    }
     await signOut(auth);
   };
 
@@ -116,6 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = {
     user,
+    isAdmin,
     loading,
     login,
     register,

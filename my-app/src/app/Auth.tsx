@@ -8,9 +8,8 @@ import { useEffect } from "react";
 import { db } from "@/context/AuthContext";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 
-
 const Auth = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, isAdmin } = useAuth();
 
   const [darkMode, setDarkMode] = useState(false);
 
@@ -18,7 +17,6 @@ const Auth = () => {
     const root = document.documentElement;
     darkMode ? root.classList.add("dark") : root.classList.remove("dark");
   }, [darkMode]);
-  
 
   useEffect(() => {
     const loadThemePreference = async () => {
@@ -52,7 +50,7 @@ const Auth = () => {
           email: user.email,
           themePreference: newTheme ? "dark" : "light",
         },
-        { merge: true }
+        { merge: true },
       );
     } catch (error) {
       console.error("Theme preference could not be saved:", error);
@@ -84,6 +82,14 @@ const Auth = () => {
         </div>
 
         <div className="flex items-center gap-3">
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="px-4 py-2 bg-yellow-300 text-purple-700 rounded-lg font-semibold hover:bg-yellow-200 transition-colors duration-200 shadow-md"
+            >
+              Admin
+            </Link>
+          )}
           <Link
             href="/userPage"
             className="px-4 py-2 bg-white text-purple-600 rounded-lg font-semibold hover:bg-gray-100 transition-colors duration-200 shadow-md"
