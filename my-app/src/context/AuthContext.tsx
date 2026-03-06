@@ -24,17 +24,28 @@ import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
 import { doc, getFirestore, setDoc } from "firebase/firestore";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyCmxTnC8YUgYix8Yxpw4dilBapd8PbyHcc",
-  authDomain: "random-quotes-7d68e.firebaseapp.com",
-  projectId: "random-quotes-7d68e",
-  storageBucket: "random-quotes-7d68e.firebasestorage.app",
-  messagingSenderId: "845401509852",
-  appId: "1:845401509852:web:019e1bf23c4cc7c76d4919",
-  measurementId: "G-M513BBHZB2",
+  apiKey:
+    process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
+    "AIzaSyCmxTnC8YUgYix8Yxpw4dilBapd8PbyHcc",
+  authDomain:
+    process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ||
+    "random-quotes-7d68e.firebaseapp.com",
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "random-quotes-7d68e",
+  storageBucket:
+    process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ||
+    "random-quotes-7d68e.firebasestorage.app",
+  messagingSenderId:
+    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "845401509852",
+  appId:
+    process.env.NEXT_PUBLIC_FIREBASE_APP_ID ||
+    "1:845401509852:web:019e1bf23c4cc7c76d4919",
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
 const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
+if (typeof window !== "undefined" && firebaseConfig.measurementId) {
+  getAnalytics(app);
+}
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 

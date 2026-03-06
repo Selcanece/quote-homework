@@ -3,28 +3,28 @@
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
 
-export default function HomePage() {
+export default function LogoutPage() {
   const { user, logout, loading } = useAuth();
 
   if (loading) {
-    return <p>Yükleniyor...</p>;
+    return <p>Loading...</p>;
   }
 
   return (
     <div style={{ padding: 24 }}>
-      <h1>Quote Uygulaması</h1>
+      <h1>Quote App</h1>
 
       {user ? (
         <>
-          <p>Hoş geldin, {user.email}</p>
+          <p>Welcome, {user.email}</p>
           <button onClick={logout}>Log Out</button>
         </>
       ) : (
         <>
-          <p>Lütfen giriş yap veya kayıt ol.</p>
-          <Link href="/login">Giriş Yap</Link>
+          <p>Please log in or register.</p>
+          <Link href="/login">Log In</Link>
           <br />
-          <Link href="/register">Kayıt Ol</Link>
+          <Link href="/register">Register</Link>
         </>
       )}
     </div>

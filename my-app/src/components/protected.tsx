@@ -15,7 +15,7 @@ export default function Protected({ children }: { children: React.ReactNode }) {
   }, [user, loading, router]);
 
   if (loading || !user) {
-    return <p>Yükleniyor...</p>;
+    return <p>Loading...</p>;
   }
 
   return <>{children}</>;
