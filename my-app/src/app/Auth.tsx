@@ -3,12 +3,18 @@
 import React from "react";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
-import { useState } from "react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { db } from "@/context/AuthContext";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 
-const Auth = () => {
+const isOfflineFirestoreError = (error: unknown) => {
+  if (typeof error === "object" && error !== null && "code" in error) {
+    return (error as { code?: string }).code === "unavailable";
+  }
+  return false;
+};
+
+const AuthNavigation = () => {
   const { user, logout, isAdmin } = useAuth();
 
   const [darkMode, setDarkMode] = useState(false);
@@ -17,7 +23,6 @@ const Auth = () => {
     const root = document.documentElement;
     darkMode ? root.classList.add("dark") : root.classList.remove("dark");
   }, [darkMode]);
-
   useEffect(() => {
     const loadThemePreference = async () => {
       if (!user) {
@@ -25,12 +30,22 @@ const Auth = () => {
         return;
       }
 
+      const localTheme = localStorage.getItem("themePreference");
+      if (localTheme) {
+        setDarkMode(localTheme === "dark");
+      }
+
       try {
         const userRef = doc(db, "users", user.uid);
         const snap = await getDoc(userRef);
         const storedTheme = snap.data()?.themePreference;
-        setDarkMode(storedTheme === "dark");
-      } catch (error) {
+        const isDark = storedTheme === "dark";
+        setDarkMode(isDark);
+        localStorage.setItem("themePreference", isDark ? "dark" : "light");
+      } catch (error: unknown) {
+        if (isOfflineFirestoreError(error)) {
+          return;
+        }
         console.error("Theme preference could not be loaded:", error);
       }
     };
@@ -42,6 +57,7 @@ const Auth = () => {
     if (!user) return;
     const newTheme = !darkMode;
     setDarkMode(newTheme);
+    localStorage.setItem("themePreference", newTheme ? "dark" : "light");
 
     try {
       await setDoc(
@@ -52,15 +68,19 @@ const Auth = () => {
         },
         { merge: true },
       );
-    } catch (error) {
+    } catch (error: unknown) {
+      if (isOfflineFirestoreError(error)) {
+        return;
+      }
       console.error("Theme preference could not be saved:", error);
       setDarkMode(!newTheme);
+      localStorage.setItem("themePreference", !newTheme ? "dark" : "light");
     }
   };
 
   if (user) {
     return (
-      <div className="flex items-center justify-between p-4 bg-gradient-to-r from-purple-600 to-blue-600 text-white shadow-lg">
+      <nav className="flex items-center justify-between p-4 bg-gradient-to-r from-purple-600 to-blue-600 text-white shadow-lg">
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium">Welcome, {user.email}</span>
         </div>
@@ -91,7 +111,7 @@ const Auth = () => {
             </Link>
           )}
           <Link
-            href="/userPage"
+            href="/user"
             className="px-4 py-2 bg-white text-purple-600 rounded-lg font-semibold hover:bg-gray-100 transition-colors duration-200 shadow-md"
           >
             Settings
@@ -103,12 +123,12 @@ const Auth = () => {
             Log Out
           </button>
         </div>
-      </div>
+      </nav>
     );
   }
 
   return (
-    <div className="flex items-center justify-end gap-3 p-4 bg-gradient-to-r from-purple-600 to-blue-600 text-white shadow-lg">
+    <nav className="flex items-center justify-end gap-3 p-4 bg-gradient-to-r from-purple-600 to-blue-600 text-white shadow-lg">
       <Link
         href="/login"
         className="px-4 py-2 bg-white text-purple-600 rounded-lg font-semibold hover:bg-gray-100 transition-colors duration-200 shadow-md"
@@ -121,8 +141,8 @@ const Auth = () => {
       >
         Register
       </Link>
-    </div>
+    </nav>
   );
 };
 
-export default Auth;
+export default AuthNavigation;

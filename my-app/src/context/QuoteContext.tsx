@@ -9,14 +9,21 @@ import {
 import { quotes as fallbackQuotes } from "../../quotes";
 import { auth, db } from "./AuthContext";
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
   getDocs,
+  setDoc,
   updateDoc,
   writeBatch,
 } from "firebase/firestore";
+
+const isOfflineFirestoreError = (error: unknown) => {
+  if (typeof error === "object" && error !== null && "code" in error) {
+    return (error as { code?: string }).code === "unavailable";
+  }
+  return false;
+};
 
 type QuoteItem = {
   id: string;
@@ -79,27 +86,11 @@ export const QuoteProvider = ({ children }: { children: ReactNode }) => {
     return next;
   };
 
-  const [currentIndex, setCurrentIndex] = useState<number>(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("quoteIndex");
-      return saved ? Number(saved) : 0;
-    }
-    return 0;
-  });
+  const [currentIndex, setCurrentIndex] = useState<number>(0);
 
-  const [likes, setLikes] = useState<number[]>(() => {
-    if (typeof window !== "undefined") {
-      return parseStoredCounts(localStorage.getItem("quoteLikes"));
-    }
-    return [];
-  });
+  const [likes, setLikes] = useState<number[]>([]);
 
-  const [dislikes, setDislikes] = useState<number[]>(() => {
-    if (typeof window !== "undefined") {
-      return parseStoredCounts(localStorage.getItem("quoteDislikes"));
-    }
-    return [];
-  });
+  const [dislikes, setDislikes] = useState<number[]>([]);
 
   const fetchQuotes = async () => {
     const quotesRef = collection(db, "quotes");
@@ -151,14 +142,17 @@ export const QuoteProvider = ({ children }: { children: ReactNode }) => {
         const remoteQuotes = await fetchQuotes();
 
         if (mounted) {
-          setQuotes(
-            remoteQuotes.length > 0 ? remoteQuotes : fallbackQuoteItems,
-          );
+          setQuotes((prev) => {
+            if (remoteQuotes.length > 0) return remoteQuotes;
+            return prev.length > 0 ? prev : fallbackQuoteItems;
+          });
         }
-      } catch (error) {
-        console.error("Quotes could not be loaded from Firebase:", error);
+      } catch (error: unknown) {
+        if (!isOfflineFirestoreError(error)) {
+          console.error("Quotes could not be loaded from Firebase:", error);
+        }
         if (mounted) {
-          setQuotes(fallbackQuoteItems);
+          setQuotes((prev) => (prev.length > 0 ? prev : fallbackQuoteItems));
         }
       } finally {
         if (mounted) {
@@ -172,6 +166,17 @@ export const QuoteProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       mounted = false;
     };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const savedIndex = localStorage.getItem("quoteIndex");
+    const parsedIndex = savedIndex ? Number(savedIndex) : 0;
+    setCurrentIndex(Number.isFinite(parsedIndex) ? parsedIndex : 0);
+
+    setLikes(parseStoredCounts(localStorage.getItem("quoteLikes")));
+    setDislikes(parseStoredCounts(localStorage.getItem("quoteDislikes")));
   }, []);
 
   const addQuote = async (quote: string, author: string) => {
@@ -188,12 +193,14 @@ export const QuoteProvider = ({ children }: { children: ReactNode }) => {
     }
 
     const createdAtOrder = Date.now();
-    const tempId = `temp-${createdAtOrder}`;
+    const newQuoteRef = doc(collection(db, "quotes"));
+    const newQuoteId = newQuoteRef.id;
 
-    setQuotes((prev) =>
-      [
+    setQuotes((prev) => {
+      const next = [
+        ...prev,
         {
-          id: tempId,
+          id: newQuoteId,
           quote: cleanQuote,
           author: cleanAuthor,
           createdByUid: currentUser.uid,
@@ -201,29 +208,27 @@ export const QuoteProvider = ({ children }: { children: ReactNode }) => {
           order: createdAtOrder,
           validated: false,
         },
-        ...prev,
-      ].sort((a, b) => b.order - a.order),
-    );
-    setCurrentIndex(0);
+      ].sort((a, b) => b.order - a.order);
+      const nextIndex = next.findIndex((item) => item.id === newQuoteId);
+      if (nextIndex >= 0) {
+        setCurrentIndex(nextIndex);
+      }
+      return next;
+    });
 
-    void addDoc(collection(db, "quotes"), {
-      quote: cleanQuote,
-      author: cleanAuthor,
-      createdByUid: currentUser.uid,
-      createdByEmail: currentUser.email || null,
-      order: createdAtOrder,
-      validated: false,
-    })
-      .then((createdDoc) => {
-        setQuotes((prev) =>
-          prev.map((item) =>
-            item.id === tempId ? { ...item, id: createdDoc.id } : item,
-          ),
-        );
-      })
-      .catch((error) => {
-        console.error("Quote sync failed:", error);
+    try {
+      await setDoc(newQuoteRef, {
+        quote: cleanQuote,
+        author: cleanAuthor,
+        createdByUid: currentUser.uid,
+        createdByEmail: currentUser.email || null,
+        order: createdAtOrder,
+        validated: false,
       });
+    } catch (error) {
+      setQuotes((prev) => prev.filter((item) => item.id !== newQuoteId));
+      throw error;
+    }
   };
 
   const updateQuote = async (id: string, quote: string, author: string) => {
