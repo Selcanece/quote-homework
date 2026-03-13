@@ -7,6 +7,7 @@ type AddQuoteFormProps = {
   setNewAuthor: (value: string) => void;
   isSubmitting: boolean;
   onAdd: () => void;
+  onBack: () => void;
 };
 
 export default function AddQuoteForm({
@@ -16,6 +17,7 @@ export default function AddQuoteForm({
   setNewAuthor,
   isSubmitting,
   onAdd,
+  onBack,
 }: AddQuoteFormProps) {
   return (
     <div className="w-full max-w-3xl bg-white dark:bg-gray-800 border border-black/20 dark:border-gray-600 rounded-md p-4 space-y-3">
@@ -41,6 +43,14 @@ export default function AddQuoteForm({
       >
         {isSubmitting ? "Adding..." : "Add Quote"}
       </button>
+      {onBack && (
+        <button
+          onClick={onBack}
+          className="px-4 py-2 rounded-md bg-gray-300 text-black text-sm disabled:opacity-50"
+        >
+          Back
+        </button>
+      )}
     </div>
   );
 }

@@ -9,9 +9,10 @@ import QuoteFiltersBar from "@/components/quotes/QuoteFiltersBar";
 import QuoteEmptyState from "@/components/quotes/QuoteEmptyState";
 import QuoteCard from "@/components/quotes/QuoteCard";
 import QuotePager from "@/components/quotes/QuotePager";
-import AddQuoteForm from "@/components/quotes/AddQuoteForm";
 import FeedbackMessage from "@/components/quotes/FeedbackMessage";
+import { useRouter } from "next/navigation";
 export default function Home() {
+  const router = useRouter();
   const {
     quotes,
     currentIndex,
@@ -31,9 +32,7 @@ export default function Home() {
     return quotes
       .map((item, index) => ({ item, index }))
       .filter(({ item }) =>
-        showOnlyMine && user
-          ? item.createdByUid === user.uid
-          : item.validated,
+        showOnlyMine && user ? item.createdByUid === user.uid : item.validated,
       )
       .map(({ index }) => index);
   }, [quotes, showOnlyMine, user]);
@@ -42,11 +41,8 @@ export default function Home() {
   const isOwner =
     !!user && !!activeQuote && activeQuote.createdByUid === user.uid;
   const {
-    newQuote,
     setNewQuote,
-    newAuthor,
     setNewAuthor,
-    isAdding,
     isUpdating,
     isDeleting,
     feedback,
@@ -161,14 +157,12 @@ export default function Home() {
           <QuotePager onPrev={handlePrevQuote} onNext={handleNextQuote} />
 
           {user && (
-            <AddQuoteForm
-              newQuote={newQuote}
-              setNewQuote={setNewQuote}
-              newAuthor={newAuthor}
-              setNewAuthor={setNewAuthor}
-              isSubmitting={isAdding}
-              onAdd={handleAddQuote}
-            />
+            <button
+              className="px-4 py-2 rounded-md bg-green-600 text-white text-sm disabled:opacity-50"
+              onClick={() => router.push("/add-quote")}
+            >
+              Add Quote
+            </button>
           )}
 
           {feedback && (
